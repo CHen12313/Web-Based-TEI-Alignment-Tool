@@ -4,8 +4,9 @@ Storage abstraction layer.
 One interface (Storage), two backends:
   - LocalStorage: pathlib-backed, for dev. presign() returns a Flask route URL.
   - S3Storage:    boto3-backed, for prod. presign() returns a real signed URL.
+                  (CURRENTLY COMMENTED OUT -- make_storage() always returns LocalStorage.)
 
-Selected at startup by make_storage():
+Selected at startup by make_storage() (S3 selection below is disabled):
   STORAGE_BACKEND env var ("local" | "s3") is the primary switch.
   If unset, infer from whether S3_BUCKET + AWS creds are present.
   If "s3" is requested but config is missing, raise loudly (don't degrade).
@@ -22,10 +23,10 @@ S3Storage uses the key verbatim as the object key.
 
 from __future__ import annotations
 
-import os
+# import os           # only used by the S3 branches in make_storage()
 from abc import ABC, abstractmethod
 from pathlib import Path
-import mimetypes
+# import mimetypes    # only used by S3Storage.save()
 import logging
 import asyncio
 
@@ -179,98 +180,100 @@ class LocalStorage(Storage):
         return reverse("download_report", kwargs={"run_id": run_id})
 
 
-class S3Storage(Storage):
-    """Prod backend. Keys are S3 object keys verbatim."""
+# S3 BACKEND DISABLED -- uncomment this class (and the S3 branches in make_storage) to re-enable.
+#
+# class S3Storage(Storage):
+#     """Prod backend. Keys are S3 object keys verbatim."""
+#
+#     def __init__(self, bucket: str, client=None):
+#         self.bucket = bucket
+#         # boto3 resolves creds from env/role automatically -- never pass keys.
+#         if client is None:
+#             import boto3
+#             client = boto3.client("s3")
+#         self.client = client
+#
+#     async def save(self, key: str, data: bytes) -> None:
+#         """
+#         PLEASE REMEMBER TO ENCODE YOUR DATA\n
+#         It will parse the key into a path object, and store the data in that path\n
+#         Input:
+#             `key` -> the path to a file as a string
+#             `data` -> the raw encoded `bytes` to be stored
+#         Output:
+#             `None`
+#         """
+#         content_type, encoding = mimetypes.guess_type(key)
+#         kwargs = {
+#             "Bucket" : self.bucket,
+#             "Key" : key,
+#             "Body" : data
+#         }
+#
+#         if content_type is not None:
+#             kwargs["ContentType"] = content_type
+#
+#         await asyncio.to_thread(self.client.put_object, **kwargs)
+#
+#     async def read(self, key: str) -> bytes:
+#         """
+#         PLEASE REMEMBER TO DECODE THE RETURN DATA\n
+#         It will parse the key into a path object, and read the file from that path as `bytes`\n
+#         Input:
+#             `key` -> the path to a file as a string
+#         Output:
+#             `Bytes` -> the file content read as bytes, must be decoded before used
+#         """
+#         resp = await asyncio.to_thread(self.client.get_object, Bucket=self.bucket, Key=key)
+#
+#         return await asyncio.to_thread(resp["Body"].read)
+#
+#     async def read_text(self, key: str, encoding: str = "utf-8") -> str:
+#         """
+#         Reads text without having to decode\n
+#         It will parse the key into a path object, and read the file from that path as `string`\n
+#         Input:
+#             `key` -> the path to a file as a string
+#         Output:
+#             `string` -> the string stored in said file
+#         """
+#         data = await self.read(key)
+#         return data.decode(encoding)
+#
+#     async def save_text(self, key: str, text: str, encoding: str = "utf-8") -> None:
+#         await self.save(key, text.encode(encoding))
+#
+#     async def list(self, prefix: str, check_child_dir: bool = False) -> list[str]:
+#         """
+#         It will list all its content as a list of string\n
+#         Can be set to check child directories, `False` by default\n
+#         Input:
+#             `prefix` -> the path to the target directory as a string
+#             `check_child_dir` -> check child directories toggle, default `False`
+#         Output:
+#             `list[str]` -> the list of paths to files inside `key` relative to `base_dir`
+#         """
+#         def _do():
+#             keys = []
+#             paginator = self.client.get_paginator("list_objects_v2")
+#             kwargs = {"Bucket": self.bucket, "Prefix": prefix}
+#             if not check_child_dir:
+#                 kwargs["Delimiter"] = "/"          # one level: stop at each "/"
+#             for page in paginator.paginate(**kwargs):
+#                 keys.extend(obj["Key"] for obj in page.get("Contents", []))
+#             return keys
+#
+#         return await asyncio.to_thread(_do)
+#
+#     async def presign(self, key: str, filename: str, run_id: int, expires_in: int = 3600) -> str:
+#         return self.client.generate_presigned_url(
+#             "get_object",
+#             Params={"Bucket": self.bucket,
+#                     "Key": key,
+#                     "ResponseContentDisposition": f'attachment; filename="{filename}"'},
+#             ExpiresIn=expires_in,
+#         )
 
-    def __init__(self, bucket: str, client=None):
-        self.bucket = bucket
-        # boto3 resolves creds from env/role automatically -- never pass keys.
-        if client is None:
-            import boto3
-            client = boto3.client("s3")
-        self.client = client
-
-    async def save(self, key: str, data: bytes) -> None:
-        """
-        PLEASE REMEMBER TO ENCODE YOUR DATA\n
-        It will parse the key into a path object, and store the data in that path\n
-        Input: 
-            `key` -> the path to a file as a string
-            `data` -> the raw encoded `bytes` to be stored
-        Output:
-            `None`
-        """
-        content_type, encoding = mimetypes.guess_type(key)
-        kwargs = {
-            "Bucket" : self.bucket,
-            "Key" : key,
-            "Body" : data
-        }
-
-        if content_type is not None:
-            kwargs["ContentType"] = content_type
-        
-        await asyncio.to_thread(self.client.put_object, **kwargs)
-
-    async def read(self, key: str) -> bytes:
-        """
-        PLEASE REMEMBER TO DECODE THE RETURN DATA\n
-        It will parse the key into a path object, and read the file from that path as `bytes`\n
-        Input: 
-            `key` -> the path to a file as a string
-        Output:
-            `Bytes` -> the file content read as bytes, must be decoded before used
-        """
-        resp = await asyncio.to_thread(self.client.get_object, Bucket=self.bucket, Key=key)
-
-        return await asyncio.to_thread(resp["Body"].read)
-
-    async def read_text(self, key: str, encoding: str = "utf-8") -> str:
-        """
-        Reads text without having to decode\n
-        It will parse the key into a path object, and read the file from that path as `string`\n
-        Input: 
-            `key` -> the path to a file as a string
-        Output:
-            `string` -> the string stored in said file
-        """
-        data = await self.read(key)
-        return data.decode(encoding)
-
-    async def save_text(self, key: str, text: str, encoding: str = "utf-8") -> None:
-        await self.save(key, text.encode(encoding))
-
-    async def list(self, prefix: str, check_child_dir: bool = False) -> list[str]:
-        """
-        It will list all its content as a list of string\n
-        Can be set to check child directories, `False` by default\n
-        Input: 
-            `prefix` -> the path to the target directory as a string
-            `check_child_dir` -> check child directories toggle, default `False` 
-        Output:
-            `list[str]` -> the list of paths to files inside `key` relative to `base_dir`
-        """
-        def _do():
-            keys = []
-            paginator = self.client.get_paginator("list_objects_v2")
-            kwargs = {"Bucket": self.bucket, "Prefix": prefix}
-            if not check_child_dir:
-                kwargs["Delimiter"] = "/"          # one level: stop at each "/"
-            for page in paginator.paginate(**kwargs):
-                keys.extend(obj["Key"] for obj in page.get("Contents", []))
-            return keys
-
-        return await asyncio.to_thread(_do)
-
-    async def presign(self, key: str, filename: str, run_id: int, expires_in: int = 3600) -> str:
-        return self.client.generate_presigned_url(
-            "get_object",
-            Params={"Bucket": self.bucket, 
-                    "Key": key, 
-                    "ResponseContentDisposition": f'attachment; filename="{filename}"'},
-            ExpiresIn=expires_in,
-        )
-    
 def get_user_subdirectory(user_id : int) -> Path:
     """
     Returns Path to users' subdirectory: ROOT/File_Output/<user_id>
@@ -279,36 +282,38 @@ def get_user_subdirectory(user_id : int) -> Path:
 
 def make_storage() -> Storage:
     """
-    Factory. Explicit STORAGE_BACKEND wins; otherwise infer.
+    Factory. S3 is currently disabled, so this always returns LocalStorage.
 
-    Resolution order:
+    Original resolution order (S3 branches commented out below):
       1. STORAGE_BACKEND == "local"  -> LocalStorage
       2. STORAGE_BACKEND == "s3"     -> S3Storage (error if bucket missing)
       3. unset                       -> infer: bucket present -> s3, else local
     """
     logger.info("🏁 Start making storage_obj...")
-    backend = os.getenv("STORAGE_BACKEND", "").strip().lower()
-    bucket = os.getenv("S3_BUCKET")
-
-    logger.info("🟢 backend: %s, bucket: %s", backend, bucket)
+    # backend = os.getenv("STORAGE_BACKEND", "").strip().lower()
+    # bucket = os.getenv("S3_BUCKET")
+    #
+    # logger.info("🟢 backend: %s, bucket: %s", backend, bucket)
 
     local_base = PROJECT_ROOT_DIR / "File_Outputs"
 
-    if backend == "local":
-        logger.warning("⚠️ USING LOCAL STORAGE BACKEND")
-        return LocalStorage(local_base)
+    # if backend == "local":
+    #     logger.warning("⚠️ USING LOCAL STORAGE BACKEND")
+    #     return LocalStorage(local_base)
+    #
+    # if backend == "s3":
+    #     logger.info("⚠️ USING S3 AS STORAGE BACKEND")
+    #     if not bucket:
+    #         raise RuntimeError(
+    #             "STORAGE_BACKEND=s3 but S3_BUCKET is not set."
+    #         )
+    #     return S3Storage(bucket)
+    #
+    # # backend unset -> infer
+    # if bucket:
+    #     return S3Storage(bucket)
 
-    if backend == "s3":
-        logger.info("⚠️ USING S3 AS STORAGE BACKEND")
-        if not bucket:
-            raise RuntimeError(
-                "STORAGE_BACKEND=s3 but S3_BUCKET is not set."
-            )
-        return S3Storage(bucket)
-
-    # backend unset -> infer
-    if bucket:
-        return S3Storage(bucket)
+    logger.warning("⚠️ USING LOCAL STORAGE BACKEND (S3 disabled)")
     return LocalStorage(local_base)
 
 

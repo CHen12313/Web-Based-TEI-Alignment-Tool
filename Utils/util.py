@@ -5,7 +5,7 @@ import json
 import re
 import textwrap
 from Utils.storage import make_storage
-from botocore.exceptions import ClientError
+# from botocore.exceptions import ClientError  # S3 disabled
 
 logger = logging.getLogger(__name__)
 env_path = Path(__file__).resolve().parents[1] / ".env"
@@ -92,11 +92,12 @@ async def read_from_json(json_key : str) -> dict:
     except FileNotFoundError:
         return None
     
-    except ClientError as e:
-        if e.response["Error"]["Code"] == "NoSuchKey":
-            return None
-        else:
-            raise
+    # S3 disabled -- LocalStorage only raises FileNotFoundError (handled above)
+    # except ClientError as e:
+    #     if e.response["Error"]["Code"] == "NoSuchKey":
+    #         return None
+    #     else:
+    #         raise
 
     return json.loads(text, object_hook=_restore_datetime_strings)
     
