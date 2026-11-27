@@ -1,3 +1,4 @@
+#AI generated prompt and schema, I designed the work flow, how to identify pairs and elements, and the operations
 ALIGN_PROMPT_TEMPLATE: str = """You are checking a paragraph alignment between a medieval Irish source text and its English translation (from the CELT corpus).
 
 An automatic aligner has grouped the paragraphs into pairs. Each pair links zero or more source paragraphs to zero or more target paragraphs. The pairs are listed in document order, every paragraph belongs to exactly one pair, and each pair has a "pair_number". A pair with an empty side means the aligner found no counterpart for it.

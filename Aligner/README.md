@@ -1,4 +1,5 @@
 # Aligner — alignment algorithms
+(AI generated and maintained documentation, I designed the structure)
 
 Aligns the parallel Irish/English CELT TEI files
 (`celt_samples/G<code>.xml` / `T<code>.xml`) at the section and paragraph
