@@ -50,8 +50,8 @@ async def align_files(original_tags: List[Tag], translation_tags: List[Tag]) -> 
             logger.warning(f"⚠️ Command: {command} rejected")
 
     logger.info(f"✅ Finished applying commands. Applied: {applier_object.applied_command_count}/{total_commands} \
-                | Errored: {applier_object.errored_command_count}/{total_commands} \
-                    | Rejected: {applier_object.rejected_command_count}/{total_commands}")
+            | Errored: {applier_object.errored_command_count}/{total_commands} \
+            | Rejected: {applier_object.rejected_command_count}/{total_commands}")
     aligned_elements = applier_object.list_of_pairs
     return aligned_elements, aligned_sections
 
