@@ -130,6 +130,7 @@ class AlignedPair: #I worked out the attributes with claude, I asked it to do th
         Output schema:
         ```python
         {
+            "pair_number" : id,
             # original (Irish) elements, in document order
             "source_elements": list[Element.serialize()],
             # translation (English) elements, in document order
