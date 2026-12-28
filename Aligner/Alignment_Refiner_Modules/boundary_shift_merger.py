@@ -37,6 +37,7 @@ class BoundaryShiftMerger(AlignmentRefiner):
 
             right_index: int = left_index + 1
             segment_end_index: int = left_index
+            #has_source_only as in, one of the pair has only source, and the other has only target
             has_source_only = len(left_pair.target_elements) == 0 and len(left_pair.source_elements) != 0
             has_target_only = len(left_pair.source_elements) == 0 and len(left_pair.target_elements) != 0
             matched_since_last_orphan = 0
@@ -45,8 +46,9 @@ class BoundaryShiftMerger(AlignmentRefiner):
                 right_pair = aligned_pairs[right_index]
                 if self._is_orphan(right_pair): 
                     segment_end_index = right_index
-                    has_source_only = has_source_only or (len(right_pair.source_elements) != 0 and len(right_pair.target_elements) == 0)
-                    has_target_only = has_target_only or (len(right_pair.target_elements) != 0 and len(right_pair.source_elements) == 0)
+                    #record which side the orphan comes from, if all orphans are on one side, it's real omission, so leave it
+                    has_source_only = has_source_only or (len(right_pair.source_elements) != 0)
+                    has_target_only = has_target_only or (len(right_pair.target_elements) != 0)
                     matched_since_last_orphan = 0
                 else:
                     matched_since_last_orphan += 1
