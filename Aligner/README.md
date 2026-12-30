@@ -394,6 +394,9 @@ keeping it there was coupling two unrelated concerns in one file).
   one containing the first id through the one containing the last id with one
   pair holding all their source and target elements, in order. The merged
   pair takes the first non-`None` `section_label` among the pairs it joins.
+  Reversed operands (the first id's pair comes after the last id's pair) are
+  `REJECTED`. The check compares pair indices, not the ids, because a merge
+  can go from an `S` id to a `T` id and the two sides are numbered separately.
 - `_do_split(last_source_id_before_split, last_target_id_before_split)` cuts
   one pair into two: the elements up to and including each operand stay in
   the first pair, the rest go to the second. It compares the two operands'
@@ -404,15 +407,21 @@ keeping it there was coupling two unrelated concerns in one file).
   `REJECTED`, because the split cannot be put back into a list that keeps the
   document order on both sides; the long comment in that branch has the
   example.
-- A split with one `null` operand is not handled yet; there is a `TODO` on the
-  method with the plan. A split with both operands `null` raises `ValueError`,
-  which `apply_fix` turns into an `ERROR`.
+- A split with one `null` operand moves that whole side to the second pair:
+  `(null, T1)` on `[S1 | T1, T2]` gives `[no source | T1]` and `[S1 | T2]`.
+  The null side uses the other operand's pair and the element index `-1`, so
+  the rest of the method needs no special case for it.
+- A split that would leave the second pair empty on both sides is `REJECTED`;
+  one empty side is allowed, since a paragraph can have no counterpart. A
+  split with both operands `null`, or with an id on the wrong side (a `T` id
+  as the source operand or the reverse, which the response schema does not
+  prevent), raises `ValueError`, which `apply_fix` turns into an `ERROR`.
 - The pairs the applier creates are new `AlignedPair` objects built with only
   the elements and the section label, so they get the defaults for the other
   fields (see [Known limitations](#known-limitations)).
 - The class keeps `applied_command_count`, `rejected_command_count` and
-  `errored_command_count` for the summary log in `align_files`; they are not
-  reliable yet (see [Known limitations](#known-limitations)).
+  `errored_command_count` for the summary log in `align_files`. `apply_fix`
+  adds one to the counter that matches the outcome it returns.
 
 ## Shared data structures
 
@@ -651,9 +660,8 @@ FixCommand(
 ```
 
 For a split, the prompt allows either `last_*_id_before_split` to be `null`,
-meaning nothing of that side stays in the first pair (the applier does not
-handle that yet, see [Known limitations](#known-limitations)). The ids are
-the `S<n>`/`T<n>` strings from `Element.serialize()`; the response schema
+meaning nothing of that side stays in the first pair. The ids are the
+`S<n>`/`T<n>` strings from `Element.serialize()`; the response schema
 (`ALIGN_RESPONSE_SCHEMA` in `prompt_templates.py`) only accepts the pattern
 `^[ST][0-9]+$` or `null` for them. `get_string(include_opcode=False)` renders
 the operands for log messages.
@@ -769,28 +777,11 @@ reused as a dependency by every aligner and refiner module.
   the model's response has no text block) has its `save_to_file` error-dump
   call present but commented out, so unlike the other three failure modes it
   handles, nothing lands in `Error_Logs/verifier/` for this case.
-- `SuggestedFixApplier._do_split` does not handle a single `null` operand: the
-  prompt tells the LLM it may set one of `last_source_id_before_split` /
-  `last_target_id_before_split` to `null`, but the method looks both up in the
-  id lookup, so `None` raises `KeyError` and the command ends as `ERROR`. Both
-  `null` raises `ValueError`, also an `ERROR`. A `TODO` on the method has the
-  plan.
-- The applier's command counters are wrong: `apply_fix` adds one to
-  `applied_command_count` after `_do_split`/`_do_merge` returns, whatever the
-  outcome, so a `REJECTED` split (operands in different pairs) is counted as
-  applied, and `rejected_command_count` only ever counts unknown opcodes. The
-  `Applied / Errored / Rejected` summary that `align_files` logs is therefore
-  not reliable. I confirmed it with a split across two pairs, which returned
-  `rejected` and left `applied_command_count == 1`.
 - Pairs created by the applier (the two halves of a split, the result of a
   merge) are built from the elements and the section label only, so they get
   the `AlignedPair` defaults: `anchor_method=AnchorMethod.POSITION` and
   `confidence_score=0.0`. A fixed pair is therefore labelled as a position
   match, which says nothing about where it came from.
-- `_do_merge` does not check that `first_element_id` comes before
-  `last_element_id`. If it does not, the slice between them is empty, and I
-  expect the splice to insert an empty merged pair, but I have not run that
-  case.
 - `align_individual_section` skips, without logging, two cases whose elements
   then never reach the flat list. First, a pair missing a counterpart on one
   side (an orphan section): its content is not verified, and it appears only
