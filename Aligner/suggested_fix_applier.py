@@ -1,4 +1,3 @@
-import asyncio
 from typing import List
 from data_classes import AlignedPair, Element, DocumentSide, FixCommand, OPCode, CommandOutcome
 import logging
@@ -19,66 +18,78 @@ class SuggestedFixApplier:
         try:
             if command.opcode == OPCode.SPLIT:
                 output = self._do_split(command.last_source_id_before_split, command.last_target_id_before_split)
-                self.applied_command_count += 1
+                if output == CommandOutcome.APPLIED: self.applied_command_count += 1 
+                elif output == CommandOutcome.REJECTED: self.rejected_command_count += 1
                 return output
                 
             elif command.opcode == OPCode.MERGE:
                 output = self._do_merge(command.first_element_id, command.last_element_id)
-                self.applied_command_count += 1
+                if output == CommandOutcome.APPLIED: self.applied_command_count += 1
+                elif output == CommandOutcome.REJECTED: self.rejected_command_count += 1
                 return output
 
             else: 
                 logger.warning(f"⚠️ Unrecognized opcode: {command.opcode}")
                 self.rejected_command_count += 1
                 return CommandOutcome.REJECTED
-        except KeyError as e:
+        except KeyError:
             logger.exception(f"❌ Invalid operand: {command.get_string(False)}")
             self.errored_command_count += 1
             return CommandOutcome.ERROR
-        except ValueError as e:
+        except ValueError:
             logger.exception(f"❌ Value Error in command: {command.get_string()}")
             self.errored_command_count += 1
             return CommandOutcome.ERROR
-        except Exception as e:
-            logger.exception(f"❌ Unexpected exception: {e}")
+        except Exception:
             self.errored_command_count += 1
+            logger.exception(f"❌ Unexpected exception in command: {command.get_string(True)}")
             return CommandOutcome.ERROR
 
-    #TODO: a single null operand is not handled yet. The prompt allows one of the two ids to be null, meaning "nothing of that side stays in the first pair".
-    #  - the lookups below do self.element_pair_index_lookup[None], which raises KeyError. Find the pair through the non-null operand instead
-    #  - for the null side, call _split_elements with last_index = -1, so that the whole side goes to the second pair
-    #  - reject if the second pair would end up empty on both sides (the prompt says it must not)
-    #  - `pair_index` below also reads the lookup with last_source_id_before_split, which can be None
     def _do_split(self, last_source_id_before_split: str | None, last_target_id_before_split: str | None) -> CommandOutcome:
         if last_target_id_before_split is None and last_source_id_before_split is None:
-            raise ValueError
-            
+            raise ValueError("❌ No operands are supplied")
 
-        last_source_pair = self.list_of_pairs[self.element_pair_index_lookup[last_source_id_before_split]]
-        last_target_pair = self.list_of_pairs[self.element_pair_index_lookup[last_target_id_before_split]]
+        if (last_source_id_before_split is not None and last_source_id_before_split[0] != DocumentSide.SOURCE) or \
+            (last_target_id_before_split is not None and last_target_id_before_split[0] != DocumentSide.TARGET):
+                raise ValueError(f"Split operands are on the wrong side: ({last_source_id_before_split}, {last_target_id_before_split})")
 
-        last_source_element_index = self._find_element_index_in_pair_linear(last_source_pair, last_source_id_before_split)
-        last_target_element_index = self._find_element_index_in_pair_linear(last_target_pair, last_target_id_before_split)
+        #for null id on one side, it means to make an orphan pair with everything the last id before split only
+        # example: [S1 | T1, T2] Split(null, T1) -> [null|T1] [S1|T2]
+        lookup_key = last_source_id_before_split if last_source_id_before_split is not None else last_target_id_before_split
+        source_pair = self.list_of_pairs[self.element_pair_index_lookup[lookup_key]] #gives [S1 | T1, T2]
+        lookup_key = last_target_id_before_split if last_target_id_before_split is not None else last_source_id_before_split
+        target_pair = self.list_of_pairs[self.element_pair_index_lookup[lookup_key]] #gives [S1 | T1, T2]
 
-        left_source_segment, right_source_segment = self._split_elements(last_source_pair.source_elements, last_source_element_index)
-        left_target_segment, right_target_segment = self._split_elements(last_target_pair.target_elements, last_target_element_index)
-
-        if last_source_pair is last_target_pair:
-            left_new_pair = AlignedPair(left_source_segment, left_target_segment, last_source_pair.section_label)
-            right_new_pair = AlignedPair(right_source_segment, right_target_segment, last_source_pair.section_label)
-            pair_index = self.element_pair_index_lookup[last_source_id_before_split]
-            self.list_of_pairs[pair_index : pair_index + 1] = [left_new_pair, right_new_pair]
-            self._build_or_update_lookup()
-            return CommandOutcome.APPLIED
-        
-        else:
-            #if the 2 operands are in different AlignedPair objects, we cannot do it deterministically while keeping the ordering. 
+        if source_pair is not target_pair:
+            #if the 2 operands are in different AlignedPair objects, we cannot do it deterministically while keeping the ordering.
             #example: pair1 = ([s1, s2 | s3, s4][t1, t2, t3, t4]) pair2 = ([s5, s6, s7, s8][t5, t6 | t7, t8]), | means split
             #we get pair1 = ([s1, s2][t1,t2,t3, t4]) pair2 = ([s5, s6, s7, s8][t5, t6]) new_pair = ([s3, s4][t7, t8])
-            #but then we can't put them back into list_of_pairs, we either get: 
+            #but then we can't put them back into list_of_pairs, we either get:
             # [s1, s2 | s3, s4 | s5, s6, s7, s8] [t1, t2, t3, t4 | t7, t8 | t5, t6] where the target elements doesn't line up
             #or we get: [s1, s2 | s5, s6, s7, s8 | s3, s4] [t1, t2, t3, t4 | t5, t6 | t7, t8] where the target doesn't lineup
+            logger.warning(f"⚠️ Split operands are in different pairs: ({last_source_id_before_split}, {last_target_id_before_split})")
             return CommandOutcome.REJECTED
+
+        #-1 for the null side, so that _split_elements moves the whole side to the second pair
+        source_element_index = -1 if last_source_id_before_split is None else \
+                                self._find_element_index_in_pair_linear(source_pair, last_source_id_before_split) #index -1
+        target_element_index = -1 if last_target_id_before_split is None else \
+                                self._find_element_index_in_pair_linear(target_pair, last_target_id_before_split) #index 0
+
+        #and because the second pair can have an empty side, just not both
+        if source_element_index == len(source_pair.source_elements) - 1 and target_element_index == len(target_pair.target_elements) - 1:
+            logger.warning(f"⚠️ Split would leave the second pair empty: ({last_source_id_before_split}, {last_target_id_before_split})")
+            return CommandOutcome.REJECTED
+
+        left_source_segment, right_source_segment = self._split_elements(source_pair.source_elements, source_element_index)
+        left_target_segment, right_target_segment = self._split_elements(target_pair.target_elements, target_element_index)
+
+        left_pair = AlignedPair(left_source_segment, left_target_segment, source_pair.section_label)
+        right_pair = AlignedPair(right_source_segment, right_target_segment, source_pair.section_label)
+        pair_index = self.element_pair_index_lookup[lookup_key] #both operands are in the same pair here, so either key works
+        self.list_of_pairs[pair_index : pair_index + 1] = [left_pair, right_pair]
+        self._build_or_update_lookup()
+        return CommandOutcome.APPLIED
 
     @staticmethod
     def _split_elements(elements: List[Element], last_index: int) -> tuple[List[Element], List[Element]]:
@@ -98,6 +109,10 @@ class SuggestedFixApplier:
         """merges all the elements from `first_element_id` to `last_element_id` into one pair"""
         first_element_pair_index = self.element_pair_index_lookup[first_element_id]
         last_element_pair_index = self.element_pair_index_lookup[last_element_id]
+
+        if first_element_pair_index > last_element_pair_index:
+            logger.warning(f"⚠️ Merge operands are reversed: ({first_element_id}, {last_element_id})")
+            return CommandOutcome.REJECTED
 
         pairs_list_segment: List[AlignedPair] = self.list_of_pairs[first_element_pair_index : last_element_pair_index + 1]
         
