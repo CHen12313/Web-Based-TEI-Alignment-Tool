@@ -5,7 +5,7 @@ from bs4 import Tag, Comment
 from typing import List
 
 from aligner_module_abc import AlignerModule
-from data_classes import NON_PRINTED_TAGS, Element, AlignedPair
+from shared_data_classes import NON_PRINTED_TAGS, Element, AlignedPair
 
 class LineBreakAligner(AlignerModule):
     """Aligns the elements (the <p>s) of one section.

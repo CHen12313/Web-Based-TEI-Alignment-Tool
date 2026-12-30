@@ -1,7 +1,7 @@
 from typing import List
 
 from aligner_module_abc import AlignerModule
-from data_classes import Element, AlignedPair
+from shared_data_classes import Element, AlignedPair
 
 class OneBlockAligner(AlignerModule):
     """Aligns a file's sections as one single block, for files whose sections can't be matched by number or position.

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import List
 
-from data_classes import Element, AlignedPair
+from shared_data_classes import Element, AlignedPair
 
 class AlignerModule(ABC):
     """Base class for every module that pairs the source elements with the target elements.

@@ -17,7 +17,8 @@ from dotenv import load_dotenv
 #had to do it for the imports to resolve
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from data_classes import AlignedPair, Element, DocumentSide, FixCommand, OPCode
+from shared_data_classes import AlignedPair, Element, DocumentSide
+from data_classes import FixCommand, OPCode
 from Section_Aligner_Modules.distance_based_aligner import DistanceBasedAligner
 from prompt_templates import ALIGN_PROMPT_TEMPLATE, ALIGN_RESPONSE_SCHEMA
 

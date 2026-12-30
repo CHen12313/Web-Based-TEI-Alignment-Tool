@@ -1,7 +1,7 @@
 from typing import List
 
 from aligner_module_abc import AlignerModule
-from data_classes import Element, AlignedPair
+from shared_data_classes import Element, AlignedPair
 
 class PositionAligner(AlignerModule):
     """Aligns a file's sections (the <div>s) by their index on each side.

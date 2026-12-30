@@ -1,7 +1,7 @@
 from typing import Dict, List
 
 from aligner_module_abc import AlignerModule
-from data_classes import Element, AlignedPair, AnchorMethod
+from shared_data_classes import Element, AlignedPair, AnchorMethod
 
 class SectionNumberAligner(AlignerModule):
     """Aligns a file's sections (the <div>s) that share the same n attribute.

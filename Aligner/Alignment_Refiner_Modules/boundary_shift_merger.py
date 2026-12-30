@@ -1,7 +1,7 @@
 from typing import List
 
 from alignment_refiner_abc import AlignmentRefiner
-from data_classes import AnchorMethod, Element, AlignedPair
+from shared_data_classes import AnchorMethod, Element, AlignedPair
 
 class BoundaryShiftMerger(AlignmentRefiner):
     """Merges orphans caused by a moved paragraph boundary into one many-to-many pair.

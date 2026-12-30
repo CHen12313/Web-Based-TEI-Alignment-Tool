@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from data_classes import AlignedPair
+from shared_data_classes import AlignedPair
 from typing import List
 
 class AlignmentRefiner(ABC):

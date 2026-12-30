@@ -5,15 +5,20 @@ from difflib import SequenceMatcher
 # The flow is then: match a section -> spawn a LLM aligner as a task (co-routine) that aligns on <p> -> if the 2 sections match, mark them as anchor for
 # next section anchors are useful when finding out section-split mismatch
 
+import sys
 import warnings
+from pathlib import Path
 
 from bs4 import Tag, XMLParsedAsHTMLWarning
 
 from typing import List
 from collections import Counter
 
+#the repo root has to be on the path for shared_data_classes to resolve when this file is run on its own
+sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
+
 from aligner_module_abc import AlignerModule
-from data_classes import Element, AlignedPair, AnchorMethod
+from shared_data_classes import Element, AlignedPair, AnchorMethod
 from utils import load_file_pair
 from alignment_refiner_abc import AlignmentRefiner
 from Alignment_Refiner_Modules.boundary_shift_merger import BoundaryShiftMerger

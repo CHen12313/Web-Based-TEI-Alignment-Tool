@@ -1,5 +1,6 @@
 from typing import List
-from data_classes import AlignedPair, Element, DocumentSide, FixCommand, OPCode, CommandOutcome
+from shared_data_classes import AlignedPair, Element, DocumentSide
+from data_classes import FixCommand, OPCode, CommandOutcome
 import logging
 
 

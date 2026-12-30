@@ -9,9 +9,14 @@ from typing import List, Dict, Set, Tuple
 from collections import Counter
 
 import re
+import sys
 import logging
 
-from data_classes import AnchorMethod, Element, AlignedPair, FixCommand, CommandOutcome
+#the repo root has to be on the path for shared_data_classes and Utils to resolve
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+
+from shared_data_classes import AnchorMethod, Element, AlignedPair
+from data_classes import FixCommand, CommandOutcome
 
 from Section_Aligner_Modules.distance_based_aligner import DistanceBasedAligner
 
@@ -22,7 +27,7 @@ from File_Aligner_Modules.one_block_aligner import OneBlockAligner
 from llm_based_verifier import verify_aligned_pairs
 from suggested_fix_applier import SuggestedFixApplier
 
-from Utils.setup_loggin import setup_logging #only resolves because llm_based_verifier adds the repo root to sys.path on import
+from Utils.setup_loggin import setup_logging
 
 from utils import load_file_pair
 

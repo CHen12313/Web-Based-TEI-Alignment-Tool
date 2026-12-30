@@ -13,7 +13,8 @@ without a package prefix.
 ## Contents
 
 - [Modules](#modules)
-  - [`data_classes.py` — `Element`, `AlignedPair`, and the shared enums](#data_classespy--element-alignedpair-and-the-shared-enums)
+  - [`../shared_data_classes.py` — `Element`, `AlignedPair`, and the shared enums](#shared_data_classespy--element-alignedpair-and-the-shared-enums)
+  - [`data_classes.py` — fix step types](#data_classespy--fix-step-types)
   - [`aligner_module_abc.py` — `AlignerModule`](#aligner_module_abcpy--alignermodule)
   - [`main.py` — pipeline entry point](#mainpy--pipeline-entry-point)
   - [`File_Aligner_Modules/` — section aligners](#file_aligner_modules--section-aligners)
@@ -34,12 +35,20 @@ without a package prefix.
 
 ## Modules
 
-### `data_classes.py` — `Element`, `AlignedPair`, and the shared enums
+### `../shared_data_classes.py` — `Element`, `AlignedPair`, and the shared enums
 
-Defines the core data model every other alignment module in this folder
-depends on (`Element`, `AlignedPair`, `AnchorMethod`, `AlignmentKind`,
-`DocumentSide`), plus the types the fix step uses (`FixCommand`, `OPCode`,
-`CommandOutcome`). See [Shared data structures](#shared-data-structures).
+Lives in the repo root, not in this folder, so code outside `Aligner/` can
+import it too. Defines the core data model every alignment module depends on
+(`Element`, `AlignedPair`, `AnchorMethod`, `AlignmentKind`, `DocumentSide`,
+and the `NON_PRINTED_TAGS` set). See
+[Shared data structures](#shared-data-structures). It is not called
+`data_classes.py` because the file of that name in this folder would be found
+first on `sys.path` and hide it.
+
+### `data_classes.py` — fix step types
+
+Defines the types only the aligner's fix step uses (`FixCommand`, `OPCode`,
+`CommandOutcome`). See [`FixCommand`](#fixcommand).
 
 ### `aligner_module_abc.py` — `AlignerModule`
 
@@ -277,8 +286,8 @@ pipeline calls `verify_aligned_pairs` from `main.py:align_files`; this file's
 own `main` is a standalone test run on one sample. Importing the module
 requires the repo root on `sys.path`
 (`sys.path.append(str(Path(__file__).resolve().parent.parent))`) so the
-top-level `Utils` package resolves alongside `Aligner`'s own modules, and
-`main.py` relies on that side effect to import `Utils.setup_loggin` (see
+top-level `Utils` package and `shared_data_classes.py` resolve alongside
+`Aligner`'s own modules (see
 [Known limitations](#known-limitations)). It also calls `load_dotenv()` on
 import, and `verify_aligned_pairs` reads `ANTHROPIC_API_KEY` from the
 environment when it is not given a client.
@@ -726,7 +735,7 @@ is logged and contributes no commands, and a command that is `REJECTED` or
 **Scope guard.** Only the paragraph-level (leaf) pairs are verified and fixed.
 The section pairs and their `child_pairs` are never sent to the LLM and never
 changed by the applier. `LineBreakAligner` is not called by `align_files`.
-`Element`, `AlignedPair` and `AnchorMethod` live in `data_classes.py` and are
+`Element`, `AlignedPair` and `AnchorMethod` live in `shared_data_classes.py` (repo root) and are
 reused as a dependency by every aligner and refiner module.
 
 ## Known limitations
@@ -790,8 +799,9 @@ reused as a dependency by every aligner and refiner module.
   `<div>`s are aligned, so any `<p>` that sits directly under the parent
   `<div>` next to them is not collected. I have read this from the code and
   have not checked whether any CELT sample file has such mixed content.
-- `main.py` gets `Utils.setup_loggin` through a side effect: it imports
-  `llm_based_verifier` first, which appends the repo root to `sys.path`. The
-  import breaks if that order changes. The same `sys.path` line is why the
-  verifier can import `Utils` at all; making the project a proper package, or
-  setting the path in one place, would remove the dependency.
+- `main.py`, `llm_based_verifier.py` and `distance_based_aligner.py` (the files
+  that can be run on their own) each append the repo root to `sys.path` so that
+  `shared_data_classes` and `Utils` resolve. The other modules have no such
+  line, so they only import when one of those three was loaded first or the
+  repo root is already on the path. Making the project a proper package would
+  remove the need for it.
