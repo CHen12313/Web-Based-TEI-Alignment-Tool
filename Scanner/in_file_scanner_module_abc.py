@@ -4,6 +4,7 @@ from typing import List
 from bs4 import BeautifulSoup
 
 from data_classes import Issue
+from shared_data_classes import DocumentSide
 
 
 class InFileScannerModule(ABC):
@@ -15,7 +16,7 @@ class InFileScannerModule(ABC):
     """
 
     @abstractmethod
-    def scan(self, document_tree: BeautifulSoup) -> List[Issue]:
+    def scan(self, document_tree: BeautifulSoup, document_side: DocumentSide) -> List[Issue]:
         """Scan one parsed file and return the issues found, in document order.
 
         Takes the whole tree because each scanner picks the tags it needs. Returns an empty list
