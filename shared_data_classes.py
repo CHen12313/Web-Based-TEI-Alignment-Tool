@@ -55,9 +55,6 @@ class Element:
     across languages would be less "dominant", which should hopefully improve matching accuracy.
     """
     def __init__(self, input_element: Tag, order_index: int = None, start_line_number: int = None):
-        self._parser = TagPositionParser()
-        end_line_number, end_column = self._parser.handle_endtag(input_element)
-
         self.name: str = input_element.name
         self.tag: Tag = input_element
         self.order_index: int = order_index
@@ -65,8 +62,8 @@ class Element:
         self.start_line_number: int = input_element.sourceline 
         self.source_column: int = input_element.sourcepos #the column that the element is located in source file
 
-        self.end_line_number: int = end_line_number
-        self.end_column: int = end_column
+        self.end_line_number: int = None #None for now, later it needs to be passed in with the parsed file
+        self.end_column: int = None
 
         self.section_number: int | None = input_element.get("n") #we get the section number for that element, not every file has that, so None if "none"
 
