@@ -1,6 +1,7 @@
 import re
 
 from itertools import takewhile
+from html.parser import HTMLParser
 
 from bs4 import Tag
 
@@ -33,6 +34,18 @@ class DocumentSide(StrEnum):
     SOURCE = "S"
     TARGET = "T"
 
+class TagPositionParser(HTMLParser):
+    """Parser that gets the `<` position of the closing tag"""
+    def __init__(self, *, convert_charrefs = True, scripting = False):
+        super().__init__(convert_charrefs=convert_charrefs, scripting=scripting)
+        self.line_number: int = None
+        self.column: int = None
+
+    def handle_endtag(self, tag: str) -> None:
+        #returns the position of the "<" in closing tag
+        line_number, column = self.getpos() 
+        self.line_number, self.column = line_number, column
+
 @dataclass
 class Element:
     """This class it meant to store information of each <p> elements. It CAN be used on other elements, but for the the experiment,
@@ -42,11 +55,19 @@ class Element:
     across languages would be less "dominant", which should hopefully improve matching accuracy.
     """
     def __init__(self, input_element: Tag, order_index: int = None, start_line_number: int = None):
+        self._parser = TagPositionParser()
+        end_line_number, end_column = self._parser.handle_endtag(input_element)
+
         self.name: str = input_element.name
         self.tag: Tag = input_element
         self.order_index: int = order_index
-        self.start_line_number: int = start_line_number
+        
+        self.start_line_number: int = input_element.sourceline 
         self.source_column: int = input_element.sourcepos #the column that the element is located in source file
+
+        self.end_line_number: int = end_line_number
+        self.end_column: int = end_column
+
         self.section_number: int | None = input_element.get("n") #we get the section number for that element, not every file has that, so None if "none"
 
     def __str__(self):
